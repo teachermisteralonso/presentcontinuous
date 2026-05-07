@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Present Continuous Monster Game</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#f5f5f5;display:flex;justify-content:center;padding:1rem}
+#game{width:100%;max-width:680px}
+#hud{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.hud-box{background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:5px 12px;font-size:13px;color:#666}
+.hud-box span{font-weight:600;color:#222;font-size:15px}
+#level-badge{background:#EEEDFE;color:#3C3489;border-radius:8px;padding:5px 12px;font-size:13px;font-weight:600}
+#map-wrap{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;border:1px solid #ddd}
+#map-canvas{width:100%;height:100%;display:block}
+#dpad{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px;margin:10px auto 0;width:fit-content}
+#dpad button{background:#fff;border:1px solid #ddd;border-radius:8px;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .1s}
+#dpad button:active{background:#f0f0f0;transform:scale(0.95)}
+.hint{text-align:center;font-size:12px;color:#999;margin-top:6px}
+#modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:100;align-items:center;justify-content:center;padding:1rem}
+#modal-overlay.open{display:flex}
+#modal{background:#fff;border-radius:14px;max-width:520px;width:100%;padding:1.5rem;box-shadow:0 8px 32px rgba(0,0,0,0.18)}
+.modal-title{font-size:17px;font-weight:600;margin-bottom:0.75rem;color:#222}
+.scene-box{background:#f7f7f7;border-radius:10px;padding:1rem;margin-bottom:1rem;text-align:center}
+.scene-img{font-size:72px;display:block;margin-bottom:0.4rem}
+.scene-caption{font-size:13px;color:#888}
+.q-text{font-size:16px;color:#222;margin-bottom:1rem;line-height:1.5}
+.opts{display:flex;flex-direction:column;gap:8px;margin-bottom:1rem}
+.opt-btn{background:#f7f7f7;border:1px solid #ddd;border-radius:8px;padding:10px 14px;font-size:14px;cursor:pointer;text-align:left;transition:background .15s;font-family:inherit}
+.opt-btn:hover{background:#EEEDFE}
+.opt-btn.correct{background:#EAF3DE;border-color:#639922;color:#27500A}
+.opt-btn.wrong{background:#FCEBEB;border-color:#A32D2D;color:#791F1F}
+#feedback{font-size:14px;font-weight:500;min-height:20px;margin-bottom:0.75rem;line-height:1.5}
+#next-btn{display:none;background:#EEEDFE;color:#3C3489;border:1px solid #AFA9EC;border-radius:8px;padding:10px 24px;font-size:14px;font-weight:600;cursor:pointer;width:100%;font-family:inherit}
+#next-btn:hover{background:#CECBF6}
+#lvl-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:200;align-items:center;justify-content:center}
+#lvl-overlay.open{display:flex}
+#lvl-box{background:#fff;border-radius:14px;max-width:380px;width:90%;padding:2rem;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.2)}
+#lvl-box h2{font-size:22px;font-weight:600;margin-bottom:0.5rem;color:#222}
+#lvl-box p{font-size:15px;color:#666;margin-bottom:1.5rem}
+#lvl-btn{background:#EEEDFE;color:#3C3489;border:1px solid #AFA9EC;border-radius:8px;padding:12px 32px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit}
+#lvl-btn:hover{background:#CECBF6}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="hud">
+    <div id="level-badge">Level <span id="lvl-num">1</span></div>
+    <div class="hud-box">Monsters caught: <span id="caught">0</span>/10</div>
+    <div class="hud-box">Score: <span id="score">0</span></div>
+    <div class="hud-box" id="streak-box" style="display:none">Streak: <span id="streak">0</span> 🔥</div>
+  </div>
+  <div id="map-wrap"><canvas id="map-canvas"></canvas></div>
+  <div id="dpad">
+    <div></div>
+    <button id="btn-up">▲</button>
+    <div></div>
+    <button id="btn-left">◀</button>
+    <div></div>
+    <button id="btn-right">▶</button>
+    <div></div>
+    <button id="btn-down">▼</button>
+    <div></div>
+  </div>
+  <p class="hint">Use arrow keys or d-pad to move. Walk into a monster to catch it!</p>
+</div>
+
+<div id="modal-overlay">
+  <div id="modal">
+    <div class="modal-title">Grammar Challenge!</div>
+    <div class="scene-box">
+      <span class="scene-img" id="scene-img">🧑‍💻</span>
+      <div class="scene-caption" id="scene-cap"></div>
+    </div>
+    <div class="q-text" id="q-text"></div>
+    <div class="opts" id="opts"></div>
+    <div id="feedback"></div>
+    <button id="next-btn">Continue →</button>
+  </div>
+</div>
+
+<div id="lvl-overlay">
+  <div id="lvl-box">
+    <div id="lvl-icon" style="font-size:64px;margin-bottom:0.75rem">🎉</div>
+    <h2 id="lvl-title">Level complete!</h2>
+    <p id="lvl-desc">You caught all 10 monsters. Ready for the next level?</p>
+    <button id="lvl-btn">Next level →</button>
+  </div>
+</div>
+
+<script>
+const QUESTIONS = [
+  {level:1,img:"👩‍🍳",cap:"A woman in the kitchen",q:"What is she doing?",opts:["She is cooking dinner.","She cook dinner.","She cooks dinner now.","She are cooking dinner."],ans:0,exp:"Use 'is cooking' — present continuous for what's happening right now."},
+  {level:1,img:"🧒🏃",cap:"A boy in the park",q:"Choose the correct sentence:",opts:["The boy running in the park.","The boy is running in the park.","The boy are running in the park.","The boy runs the park."],ans:1,exp:"Subject + is/are + verb-ing = present continuous."},
+  {level:1,img:"🐕",cap:"A dog in the garden",q:"What is the dog doing?",opts:["The dog sleeping.","The dog is sleeping.","The dog are sleeping.","The dog sleep."],ans:1,exp:"'The dog is sleeping' — he/she/it → 'is + -ing'."},
+  {level:1,img:"👨‍👩‍👧",cap:"A family at the dinner table",q:"They _____ dinner together.",opts:["are eating","is eating","eating","eats"],ans:0,exp:"They (plural) → 'are eating'."},
+  {level:1,img:"🎸",cap:"A teenager with a guitar",q:"She _____ the guitar right now.",opts:["play","plays","is playing","are playing"],ans:2,exp:"She (singular) → 'is playing'."},
+  {level:1,img:"📚",cap:"Two students at the library",q:"They _____ for their exam.",opts:["studies","is studying","are studying","studying"],ans:2,exp:"They → 'are studying'."},
+  {level:1,img:"🌧️",cap:"Raindrops on a window",q:"Look outside. It _____.",opts:["rains","rain","is raining","are raining"],ans:2,exp:"'It is raining' — present continuous for current weather."},
+  {level:1,img:"🚴",cap:"A man on a bicycle",q:"The man _____ to work.",opts:["are cycling","is cycling","cycling","cycle"],ans:1,exp:"The man (singular) → 'is cycling'."},
+  {level:1,img:"👶",cap:"A baby on the floor",q:"The baby _____ on the floor.",opts:["is crawling","crawl","are crawling","crawls now"],ans:0,exp:"'The baby is crawling' — present continuous for an action in progress."},
+  {level:1,img:"🌸",cap:"A girl in the garden",q:"She _____ flowers.",opts:["are picking","is picking","picks now","pick"],ans:1,exp:"She → 'is picking'."},
+  {level:2,img:"📺",cap:"An empty sofa, TV is off",q:"He _____ TV right now.",opts:["isn't watching","aren't watching","not watching","doesn't watching"],ans:0,exp:"Negative: subject + isn't/aren't + verb-ing."},
+  {level:2,img:"🏊",cap:"A pool with no one in it",q:"They _____ in the pool.",opts:["isn't swimming","aren't swimming","not swimming","don't swimming"],ans:1,exp:"They (plural) → 'aren't swimming'."},
+  {level:2,img:"🍕",cap:"An empty plate",q:"She _____ pizza — the plate is empty.",opts:["isn't eating","aren't eating","not eats","doesn't eating"],ans:0,exp:"She → 'isn't eating'."},
+  {level:2,img:"☀️",cap:"Dark clouds outside",q:"The sun _____ today.",opts:["isn't shining","aren't shining","not shine","doesn't shining"],ans:0,exp:"The sun → 'isn't shining'."},
+  {level:2,img:"🎵",cap:"Headphones on a table, unused",q:"He _____ to music.",opts:["isn't listening","aren't listening","not listen","doesn't listening"],ans:0,exp:"He → 'isn't listening'. Never use 'doesn't' with -ing."},
+  {level:2,img:"📱",cap:"A phone face-down on a desk",q:"She _____ her phone.",opts:["aren't using","isn't using","not using","doesn't using"],ans:1,exp:"She (singular) → 'isn't using'."},
+  {level:2,img:"🐱",cap:"A cat lying still",q:"The cat _____ right now.",opts:["isn't running","aren't running","not running","doesn't running"],ans:0,exp:"The cat → 'isn't running'. The cat is resting!"},
+  {level:2,img:"⚽",cap:"A football pitch, empty",q:"The players _____ football today.",opts:["isn't playing","aren't playing","not playing","doesn't playing"],ans:1,exp:"The players (plural) → 'aren't playing'."},
+  {level:2,img:"🍳",cap:"A cold stove",q:"Dad _____ breakfast.",opts:["isn't making","aren't making","not making","doesn't making"],ans:0,exp:"Dad → 'isn't making'. Remember: subject + isn't + verb-ing."},
+  {level:2,img:"🌙",cap:"A dark bedroom",q:"The children _____. They're asleep.",opts:["aren't studying","isn't studying","not studying","don't studying"],ans:0,exp:"The children (plural) → 'aren't studying'."},
+  {level:3,img:"🖥️",cap:"Someone at a computer",q:"_____ she working from home today?",opts:["Are","Is","Does","Do"],ans:1,exp:"Questions: Is/Are + subject + verb-ing? She → 'Is'."},
+  {level:3,img:"🌳",cap:"Children under a tree",q:"_____ the children playing outside?",opts:["Is","Do","Are","Does"],ans:2,exp:"The children (plural) → 'Are the children playing?'"},
+  {level:3,img:"☕",cap:"A steaming cup",q:"_____ you drinking coffee?",opts:["Is","Does","Are","Do"],ans:2,exp:"You → 'Are you drinking?'"},
+  {level:3,img:"📝",cap:"A notepad and pen",q:"_____ he writing notes?",opts:["Are","Is","Do","Does"],ans:1,exp:"He → 'Is he writing?'"},
+  {level:3,img:"🚗",cap:"Cars on a road",q:"_____ they driving too fast?",opts:["Is","Does","Are","Do"],ans:2,exp:"They → 'Are they driving?'"},
+  {level:3,img:"🐦",cap:"Birds in a tree",q:"_____ the birds singing?",opts:["Are","Is","Do","Does"],ans:0,exp:"The birds (plural) → 'Are the birds singing?'"},
+  {level:3,img:"👩‍🎨",cap:"An artist at a canvas",q:"_____ the artist painting a portrait?",opts:["Are","Do","Is","Does"],ans:2,exp:"The artist (singular) → 'Is the artist painting?'"},
+  {level:3,img:"🧁",cap:"Cupcakes in the oven",q:"_____ the cupcakes baking?",opts:["Do","Are","Is","Does"],ans:1,exp:"The cupcakes (plural) → 'Are the cupcakes baking?'"},
+  {level:3,img:"📣",cap:"A coach on a field",q:"_____ the coach teaching the team?",opts:["Are","Does","Is","Do"],ans:2,exp:"The coach (singular) → 'Is the coach teaching?'"},
+  {level:3,img:"🏡",cap:"A quiet neighborhood",q:"_____ everyone enjoying the sunshine?",opts:["Are","Is","Do","Does"],ans:0,exp:"Everyone (collective) → 'Are everyone enjoying?' in this structure."},
+  {level:4,img:"🧳",cap:"A person packing a bag",q:"She _____ (pack) her suitcase.",opts:["is packing","are packing","is pack","packing"],ans:0,exp:"She + is + base verb + -ing → 'is packing'."},
+  {level:4,img:"🎂",cap:"A birthday scene",q:"They _____ (sing) happy birthday!",opts:["is singing","are singing","sings","are sing"],ans:1,exp:"They + are + verb-ing → 'are singing'."},
+  {level:4,img:"🏋️",cap:"A person at the gym",q:"He _____ (lift) weights at the gym.",opts:["lifting","are lifting","is lifting","lift"],ans:2,exp:"He + is + lifting → 'is lifting'. Don't forget 'is'!"},
+  {level:4,img:"🐠",cap:"Fish in a tank",q:"The fish _____ (swim) around the tank.",opts:["is swimming","are swimming","swim","swims"],ans:1,exp:"The fish (plural here) → 'are swimming'."},
+  {level:4,img:"🎓",cap:"A graduation ceremony",q:"She _____ (receive) her diploma.",opts:["are receiving","receive","is receiving","is receive"],ans:2,exp:"She + is + verb-ing → 'is receiving'."},
+  {level:4,img:"🌍",cap:"A globe being held",q:"The world _____ (change) quickly.",opts:["are changing","change","is changing","changing"],ans:2,exp:"The world (singular) → 'is changing'."},
+  {level:4,img:"💻",cap:"A developer coding",q:"They _____ (develop) a new app.",opts:["is developing","developing","are developing","develops"],ans:2,exp:"They + are + verb-ing → 'are developing'."},
+  {level:4,img:"🦊",cap:"A fox in the woods",q:"The fox _____ (hide) behind the trees.",opts:["are hiding","hide","is hiding","hiding"],ans:2,exp:"The fox (singular) → 'is hiding'."},
+  {level:4,img:"☁️",cap:"Clouds in the sky",q:"The clouds _____ (move) very slowly.",opts:["moves","is moving","are moving","moving"],ans:2,exp:"The clouds (plural) → 'are moving'."},
+  {level:4,img:"🎭",cap:"Actors on a stage",q:"The actors _____ (rehearse) the play.",opts:["is rehearsing","rehearse","are rehearsing","rehearsing"],ans:2,exp:"The actors (plural) → 'are rehearsing'."},
+  {level:5,img:"🧑‍🏫",cap:"A teacher at the board",q:"Which sentence is CORRECT?",opts:["The teacher is explain the lesson.","The teacher explaining the lesson.","The teacher is explaining the lesson.","The teacher are explaining the lesson."],ans:2,exp:"Correct: 'The teacher is explaining'. You need 'is' + verb+ing."},
+  {level:5,img:"🦁",cap:"A lion in the savanna",q:"Which sentence is CORRECT?",opts:["The lion not is resting.","The lion isn't resting.","The lion are not resting.","The lion is not rest."],ans:1,exp:"'The lion isn't resting.' Negative = isn't/aren't + verb-ing."},
+  {level:5,img:"🧑‍🚒",cap:"A firefighter at work",q:"Which sentence is WRONG?",opts:["The firefighter is working hard.","They are helping people.","She isn't taking a break.","He are putting out the fire."],ans:3,exp:"'He are' is wrong! He → 'is'. Correct: 'He is putting out the fire.'"},
+  {level:5,img:"🐘",cap:"Elephants at a watering hole",q:"Which sentence is CORRECT?",opts:["The elephants is drinking water.","The elephants isn't drinking.","The elephants are drinking water.","The elephants drinks now."],ans:2,exp:"Elephants (plural) → 'are drinking'. Correct!"},
+  {level:5,img:"🌺",cap:"A florist arranging flowers",q:"She _____ (not / arrange) roses today.",opts:["isn't arranging","aren't arranging","not arranging","doesn't arranging"],ans:0,exp:"She + isn't + verb-ing = 'isn't arranging'. Never use 'doesn't' with -ing."},
+  {level:5,img:"🎤",cap:"A singer on stage",q:"Which sentence is CORRECT?",opts:["She is singing beautifully.","She singing beautifully.","She are singing beautifully.","She is sing beautifully."],ans:0,exp:"'She is singing' — is + verb-ing. You need BOTH 'is' and '-ing'."},
+  {level:5,img:"🏗️",cap:"Workers on a construction site",q:"They _____ (not / build) the wall today.",opts:["isn't building","aren't building","not building","doesn't building"],ans:1,exp:"They + aren't + verb-ing = 'aren't building'."},
+  {level:5,img:"🦅",cap:"An eagle in the sky",q:"Choose the NEGATIVE form: The eagle is flying high.",opts:["The eagle isn't flying high.","The eagle aren't flying high.","The eagle not flying high.","The eagle is not fly high."],ans:0,exp:"The eagle + isn't + flying. Negative: insert 'not' after is → 'isn't'."},
+  {level:5,img:"🎠",cap:"Children at a fairground",q:"Which sentence is WRONG?",opts:["The kids are having fun.","She isn't waiting in line.","They is enjoying the rides.","He is eating candy floss."],ans:2,exp:"'They is' is wrong! They → 'are'. Correct: 'They are enjoying the rides.'"},
+  {level:5,img:"🌊",cap:"Surfers in the ocean",q:"Which sentence is CORRECT?",opts:["The surfers is catching waves.","The surfers are catching waves.","The surfers catching waves.","The surfers aren't catch waves."],ans:1,exp:"The surfers (plural) → 'are catching waves.' Perfect present continuous!"},
+  {level:6,img:"🎾",cap:"Someone playing tennis",q:"_____ is she playing with?",opts:["Who","What","Where","Which"],ans:0,exp:"'Who is she playing with?' asks about a person."},
+  {level:6,img:"📍",cap:"A map with a marker",q:"_____ are they going?",opts:["What","Who","Where","Why"],ans:2,exp:"'Where are they going?' asks about a place."},
+  {level:6,img:"⏰",cap:"Someone rushing with a briefcase",q:"_____ is he running?",opts:["Where","What","Why","Who"],ans:2,exp:"'Why is he running?' asks for a reason."},
+  {level:6,img:"🎨",cap:"A child drawing",q:"_____ is she drawing?",opts:["Who","What","Why","Where"],ans:1,exp:"'What is she drawing?' asks about an object/action."},
+  {level:6,img:"🗓️",cap:"A calendar on a wall",q:"_____ are they celebrating?",opts:["Who","Where","What","Why"],ans:2,exp:"'What are they celebrating?' — 'what' for things/events."},
+  {level:6,img:"🎡",cap:"People at a fairground",q:"_____ is the girl laughing?",opts:["What","Why","Who","Where"],ans:1,exp:"'Why is the girl laughing?' — 'why' for reasons."},
+  {level:6,img:"🛒",cap:"A busy supermarket",q:"_____ are you buying at the shop?",opts:["Who","Why","Where","What"],ans:3,exp:"'What are you buying?' asks about things."},
+  {level:6,img:"🧑‍🤝‍🧑",cap:"Two friends talking",q:"_____ are they talking about?",opts:["Who","Why","What","Where"],ans:2,exp:"'What are they talking about?' — asking about the topic."},
+  {level:6,img:"🚂",cap:"A train at the station",q:"_____ is the train going?",opts:["Why","Who","What","Where"],ans:3,exp:"'Where is the train going?' asks about destination."},
+  {level:6,img:"🏖️",cap:"A family on the beach",q:"_____ is the dad carrying?",opts:["Why","What","Where","Who"],ans:1,exp:"'What is the dad carrying?' — asking about an object."},
+  {level:7,img:"🐢",cap:"A turtle in the grass",q:"Is the turtle moving? → Yes, _____",opts:["Yes, it does.","Yes, it is.","Yes, it moving.","Yes, it are."],ans:1,exp:"Short answer: Yes, it is. / No, it isn't."},
+  {level:7,img:"🧑‍🔬",cap:"A scientist in a lab",q:"Are they doing an experiment? → No, _____",opts:["No, they aren't.","No, they isn't.","No, they not.","No, they doesn't."],ans:0,exp:"Short negative answer: No, they aren't."},
+  {level:7,img:"🐋",cap:"A whale in the ocean",q:"Is the whale singing? → Yes, _____",opts:["Yes, it is.","Yes, it are.","Yes, it does.","Yes, it sings."],ans:0,exp:"Short answer: Yes, it is."},
+  {level:7,img:"🏄",cap:"A person surfing",q:"Is she surfing? → No, _____",opts:["No, she isn't.","No, she aren't.","No, she not.","No, she doesn't."],ans:0,exp:"Short negative: No, she isn't. (Note: not 'doesn't')"},
+  {level:7,img:"🚴",cap:"Children on bikes",q:"Are the children cycling? → Yes, _____",opts:["Yes, they is.","Yes, they are.","Yes, they does.","Yes, they do."],ans:1,exp:"Short answer (plural): Yes, they are."},
+  {level:7,img:"🎻",cap:"A musician with a violin",q:"Is he playing the violin? → No, _____",opts:["No, he isn't.","No, he aren't.","No, he not is.","No, he doesn't."],ans:0,exp:"No, he isn't. Negative short answer for he/she/it."},
+  {level:7,img:"🌴",cap:"A monkey in a tree",q:"Is the monkey climbing? → Yes, _____",opts:["Yes, it are.","Yes, it is.","Yes, it does.","Yes, it climb."],ans:1,exp:"Yes, it is. Always match is/are to the subject."},
+  {level:7,img:"👩‍🎤",cap:"A performer on stage",q:"Is she dancing? → No, _____",opts:["No, she aren't.","No, she not dancing.","No, she isn't.","No, she doesn't."],ans:2,exp:"No, she isn't. Correct negative short answer."},
+  {level:7,img:"🏟️",cap:"A crowd at a stadium",q:"Are the fans cheering? → Yes, _____",opts:["Yes, they does.","Yes, they are.","Yes, they is.","Yes, they cheering."],ans:1,exp:"Yes, they are. Plural subject → are."},
+  {level:7,img:"🧁",cap:"A baker in the kitchen",q:"Is the baker baking? → No, _____",opts:["No, he doesn't.","No, he not.","No, he isn't.","No, he aren't."],ans:2,exp:"No, he isn't. Perfect short negative answer!"},
+  {level:8,img:"🏃‍♀️",cap:"A woman jogging",q:"She is _____ (run) in the park.",opts:["runing","running","runeing","runns"],ans:1,exp:"Run → running. Double the consonant when the base verb ends CVC."},
+  {level:8,img:"🤸",cap:"A gymnast",q:"She is _____ (dance) beautifully.",opts:["danceing","dancing","dansing","dances"],ans:1,exp:"Dance → dancing. Drop the silent 'e' before adding -ing."},
+  {level:8,img:"🏊‍♂️",cap:"A swimmer in a pool",q:"He is _____ (swim) very fast.",opts:["swiming","swimming","swimeing","swimmng"],ans:1,exp:"Swim → swimming. Double the final consonant (CVC rule)."},
+  {level:8,img:"📷",cap:"A photographer",q:"She is _____ (take) photos.",opts:["takeing","takking","taking","takes"],ans:2,exp:"Take → taking. Drop the final 'e' and add -ing."},
+  {level:8,img:"🎈",cap:"A child with a balloon",q:"The child is _____ (tie) a balloon.",opts:["tieing","tiing","tying","tyeing"],ans:2,exp:"Tie → tying. Change 'ie' to 'y' then add -ing."},
+  {level:8,img:"🚪",cap:"Someone at a door",q:"He is _____ (sit) on the step.",opts:["siting","sitting","siiting","sittng"],ans:1,exp:"Sit → sitting. CVC rule: double the final consonant."},
+  {level:8,img:"🌿",cap:"A gardener",q:"She is _____ (dig) in the garden.",opts:["diging","digging","dicking","digeing"],ans:1,exp:"Dig → digging. CVC: double the 'g'."},
+  {level:8,img:"💌",cap:"Someone writing a letter",q:"He is _____ (write) a letter.",opts:["writeing","writing","writting","writung"],ans:1,exp:"Write → writing. Drop silent 'e', add -ing."},
+  {level:8,img:"🏡",cap:"A person painting a fence",q:"They are _____ (paint) the fence.",opts:["paints","paintting","painting","painteing"],ans:2,exp:"Paint → painting. No doubling needed (ends in two consonants)."},
+  {level:8,img:"🎭",cap:"Children in costumes",q:"The kids are _____ (wear) costumes.",opts:["wearring","wearing","weareing","weares"],ans:1,exp:"Wear → wearing. No change needed — ends in a vowel pair."},
+];
+
+const MAPS=[
+  {name:"Greenfield",bg:"#c8e6c9",path:"#a5d6a7",tree:"🌳"},
+  {name:"Desert Dunes",bg:"#ffe0b2",path:"#ffcc80",tree:"🌵"},
+  {name:"Crystal Caves",bg:"#e1bee7",path:"#ce93d8",tree:"🔮"},
+  {name:"Icy Tundra",bg:"#e3f2fd",path:"#90caf9",tree:"❄️"},
+  {name:"Volcano Isle",bg:"#ffccbc",path:"#ff8a65",tree:"🌋"},
+  {name:"Deep Ocean",bg:"#b3e5fc",path:"#4fc3f7",tree:"🐠"},
+  {name:"Sky Kingdom",bg:"#fff9c4",path:"#fff176",tree:"☁️"},
+  {name:"Shadow Realm",bg:"#cfd8dc",path:"#90a4ae",tree:"🦇"},
+];
+
+const MONSTERS=["👾","🐲","👻","🧟","🦕","🤖","🧛","🧜","🦊","🐙","🦑","🧞","🦄","🐉","👽","🦚","🦝","🦜"];
+const COLS=16,ROWS=9;
+let level=1,caught=0,score=0,streak=0,qPool=[],currentQ=null,monsters=[],player={x:4,y:4},mapDef=MAPS[0];
+
+const canvas=document.getElementById("map-canvas");
+const ctx=canvas.getContext("2d");
+
+function resize(){
+  const w=document.getElementById("map-wrap").clientWidth;
+  const h=Math.round(w*9/16);
+  canvas.width=w;canvas.height=h;
+  drawMap();
+}
+
+function drawMap(){
+  const W=canvas.width,H=canvas.height;
+  const tw=W/COLS,th=H/ROWS;
+  ctx.fillStyle=mapDef.bg;
+  ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=mapDef.path;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)if((r+c)%4===0||r===4||c===4||c===11)ctx.fillRect(c*tw,r*th,tw,th);
+  ctx.textAlign="center";ctx.textBaseline="middle";
+  const trees=[[1,1],[14,1],[1,7],[14,7],[7,2],[9,6],[2,5],[12,3],[0,3],[15,5]];
+  ctx.font=`${Math.round(tw*0.6)}px sans-serif`;
+  for(const[c,r] of trees)ctx.fillText(mapDef.tree,c*tw+tw/2,r*th+th/2);
+  ctx.font=`${Math.round(tw*0.75)}px sans-serif`;
+  for(const m of monsters)if(!m.caught)ctx.fillText(m.emoji,m.x*tw+tw/2,m.y*th+th/2);
+  ctx.font=`${Math.round(tw*0.8)}px sans-serif`;
+  ctx.fillText("🧑",player.x*tw+tw/2,player.y*th+th/2);
+}
+
+function spawnMonsters(){
+  monsters=[];
+  const used=new Set([`${player.x},${player.y}`]);
+  const trees=new Set(["1,1","14,1","1,7","14,7","7,2","9,6","2,5","12,3","0,3","15,5"]);
+  while(monsters.length<10){
+    const x=1+Math.floor(Math.random()*(COLS-2));
+    const y=1+Math.floor(Math.random()*(ROWS-2));
+    const k=`${x},${y}`;
+    if(!used.has(k)&&!trees.has(k)){used.add(k);monsters.push({x,y,caught:false,emoji:MONSTERS[Math.floor(Math.random()*MONSTERS.length)]});}
+  }
+}
+
+function buildPool(){
+  qPool=QUESTIONS.filter(q=>q.level===level).sort(()=>Math.random()-0.5);
+}
+
+function openQuestion(){
+  if(qPool.length===0)buildPool();
+  currentQ=qPool.pop();
+  document.getElementById("scene-img").textContent=currentQ.img;
+  document.getElementById("scene-cap").textContent=currentQ.cap;
+  document.getElementById("q-text").textContent=currentQ.q;
+  document.getElementById("feedback").textContent="";
+  document.getElementById("next-btn").style.display="none";
+  const opts=document.getElementById("opts");
+  opts.innerHTML="";
+  currentQ.opts.forEach((o,i)=>{
+    const b=document.createElement("button");
+    b.className="opt-btn";b.textContent=o;
+    b.addEventListener("click",()=>answer(i,b));
+    opts.appendChild(b);
+  });
+  document.getElementById("modal-overlay").classList.add("open");
+}
+
+function answer(idx,btn){
+  document.querySelectorAll(".opt-btn").forEach(b=>b.style.pointerEvents="none");
+  const ok=idx===currentQ.ans;
+  btn.classList.add(ok?"correct":"wrong");
+  if(!ok)document.querySelectorAll(".opt-btn")[currentQ.ans].classList.add("correct");
+  if(ok){streak++;score+=10+(streak>1?(streak-1)*2:0);document.getElementById("feedback").style.color="#27500A";document.getElementById("feedback").textContent="✓ Correct! "+currentQ.exp;}
+  else{streak=0;document.getElementById("feedback").style.color="#791F1F";document.getElementById("feedback").textContent="✗ Not quite. "+currentQ.exp;}
+  document.getElementById("streak-box").style.display=streak>1?"block":"none";
+  document.getElementById("streak").textContent=streak;
+  document.getElementById("score").textContent=score;
+  document.getElementById("next-btn").style.display="block";
+}
+
+document.getElementById("next-btn").addEventListener("click",()=>{
+  document.getElementById("modal-overlay").classList.remove("open");
+  caught++;document.getElementById("caught").textContent=caught;
+  if(caught>=10)setTimeout(showLevelComplete,300);
+  else drawMap();
+});
+
+function showLevelComplete(){
+  document.getElementById("lvl-icon").textContent=level>=8?"🏆":"🎉";
+  document.getElementById("lvl-title").textContent=level>=8?"You finished the game!":"Level "+level+" complete!";
+  document.getElementById("lvl-desc").textContent=level>=8?"Amazing! You mastered Present Continuous! Final score: "+score:"You caught all 10 monsters! Score: "+score+". Ready for "+(MAPS[level]?MAPS[level].name:"the final challenge")+"?";
+  document.getElementById("lvl-btn").textContent=level>=8?"Play again":"Next level →";
+  document.getElementById("lvl-overlay").classList.add("open");
+}
+
+document.getElementById("lvl-btn").addEventListener("click",()=>{
+  document.getElementById("lvl-overlay").classList.remove("open");
+  if(level>=8){level=1;score=0;streak=0;}else level++;
+  caught=0;
+  document.getElementById("caught").textContent=0;
+  document.getElementById("score").textContent=score;
+  document.getElementById("lvl-num").textContent=level;
+  mapDef=MAPS[(level-1)%MAPS.length];
+  buildPool();spawnMonsters();drawMap();
+});
+
+function move(dx,dy){
+  const nx=player.x+dx,ny=player.y+dy;
+  if(nx<0||nx>=COLS||ny<0||ny>=ROWS)return;
+  player.x=nx;player.y=ny;
+  const hit=monsters.find(m=>!m.caught&&m.x===nx&&m.y===ny);
+  if(hit){hit.caught=true;openQuestion();}else drawMap();
+}
+
+document.getElementById("btn-up").addEventListener("click",()=>move(0,-1));
+document.getElementById("btn-down").addEventListener("click",()=>move(0,1));
+document.getElementById("btn-left").addEventListener("click",()=>move(-1,0));
+document.getElementById("btn-right").addEventListener("click",()=>move(1,0));
+document.addEventListener("keydown",e=>{
+  if(document.getElementById("modal-overlay").classList.contains("open"))return;
+  if(e.key==="ArrowUp"){e.preventDefault();move(0,-1);}
+  if(e.key==="ArrowDown"){e.preventDefault();move(0,1);}
+  if(e.key==="ArrowLeft"){e.preventDefault();move(-1,0);}
+  if(e.key==="ArrowRight"){e.preventDefault();move(1,0);}
+});
+
+window.addEventListener("resize",resize);
+buildPool();spawnMonsters();
+setTimeout(resize,50);
+</script>
+</body>
+</html>
